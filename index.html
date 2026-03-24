@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bano Qabil — Analytics Command Center</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #070d1a;
+    --bg2: #0d1627;
+    --bg3: #111e35;
+    --panel: #0f1c30;
+    --panel2: #152240;
+    --border: #1e3354;
+    --accent: #00c6ff;
+    --accent2: #e84393;
+    --accent3: #f7b731;
+    --accent4: #26de81;
+    --accent5: #a55eea;
+    --text: #cde3f5;
+    --text-dim: #6a8db0;
+    --text-bright: #e8f4ff;
+    --red: #ff4757;
+    --green: #26de81;
+    --orange: #fd9644;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,198,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,198,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── TOP HEADER ── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: linear-gradient(180deg, rgba(7,13,26,0.98) 0%, rgba(7,13,26,0.85) 100%);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 58px;
+  }
+
+  .logo-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-emblem {
+    width: 38px; height: 38px;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .logo-emblem::before {
+    content: 'BQ';
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+
+  .logo-text h1 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-bright);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .logo-text p {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .header-meta {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--green);
+    letter-spacing: 2px;
+  }
+
+  .live-dot {
+    width: 7px; height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 1.8s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(38,222,129,0.5); }
+    50% { opacity: .7; box-shadow: 0 0 0 5px rgba(38,222,129,0); }
+  }
+
+  .timestamp {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  /* ── NAV TABS ── */
+  nav {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+  }
+
+  nav::-webkit-scrollbar { height: 2px; }
+  nav::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .tab-btn {
+    padding: 12px 18px;
+    border: none;
+    background: none;
+    color: var(--text-dim);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all .25s;
+  }
+
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    position: relative;
+    z-index: 1;
+    padding: 20px 24px 40px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── KPI ROW ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .kpi-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .3s;
+  }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 60%, rgba(0,198,255,0.04));
+    pointer-events: none;
+  }
+
+  .kpi-card:hover { border-color: var(--accent); }
+
+  .kpi-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .kpi-value {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-bright);
+    line-height: 1;
+  }
+
+  .kpi-sub {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  .kpi-accent { color: var(--accent); }
+  .kpi-green { color: var(--green); }
+  .kpi-red { color: var(--red); }
+  .kpi-orange { color: var(--orange); }
+  .kpi-purple { color: var(--accent5); }
+
+  .kpi-bar {
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+
+  .kpi-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  /* ── CHART GRID ── */
+  .chart-grid {
+    display: grid;
+    gap: 16px;
+  }
+
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .grid-2-1 { grid-template-columns: 2fr 1fr; }
+  .grid-1-2 { grid-template-columns: 1fr 2fr; }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+  @media (max-width: 1100px) {
+    .grid-2, .grid-3, .grid-2-1, .grid-1-2, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  /* ── CHART PANEL ── */
+  .chart-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    position: relative;
+    transition: border-color .3s;
+  }
+
+  .chart-panel:hover { border-color: rgba(0,198,255,0.35); }
+  .chart-panel.tall { min-height: 380px; }
+  .chart-panel.xtall { min-height: 440px; }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .panel-title {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-bright);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .panel-tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .tag-blue { background: rgba(0,198,255,0.12); color: var(--accent); border: 1px solid rgba(0,198,255,0.25); }
+  .tag-pink { background: rgba(232,67,147,0.12); color: var(--accent2); border: 1px solid rgba(232,67,147,0.25); }
+  .tag-green { background: rgba(38,222,129,0.12); color: var(--green); border: 1px solid rgba(38,222,129,0.25); }
+  .tag-orange { background: rgba(253,150,68,0.12); color: var(--orange); border: 1px solid rgba(253,150,68,0.25); }
+  .tag-purple { background: rgba(165,94,234,0.12); color: var(--accent5); border: 1px solid rgba(165,94,234,0.25); }
+  .tag-yellow { background: rgba(247,183,49,0.12); color: var(--accent3); border: 1px solid rgba(247,183,49,0.25); }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+  }
+
+  .chart-wrap canvas { width: 100% !important; }
+
+  /* ── HEATMAP ── */
+  .heatmap-grid {
+    display: grid;
+    gap: 3px;
+  }
+
+  .hm-row {
+    display: grid;
+    gap: 3px;
+    align-items: center;
+  }
+
+  .hm-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    text-align: right;
+    padding-right: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hm-cell {
+    height: 26px;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-family: 'IBM Plex Mono', monospace;
+    color: rgba(255,255,255,0.75);
+    transition: transform .2s;
+    cursor: default;
+  }
+
+  .hm-cell:hover { transform: scale(1.08); z-index: 2; }
+
+  .hm-col-headers {
+    display: grid;
+    gap: 3px;
+  }
+
+  .hm-col-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 8px;
+    color: var(--text-dim);
+    text-align: center;
+    padding-bottom: 4px;
+  }
+
+  /* ── PROGRESS TABLE ── */
+  .progress-table { width: 100%; border-collapse: collapse; }
+
+  .progress-table th {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    padding: 6px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .progress-table td {
+    padding: 7px 8px;
+    border-bottom: 1px solid rgba(30,51,84,0.5);
+    vertical-align: middle;
+  }
+
+  .progress-table tr:last-child td { border-bottom: none; }
+
+  .td-name {
+    font-size: 11px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .td-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-bright);
+    text-align: right;
+  }
+
+  .td-pct {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: right;
+    width: 44px;
+  }
+
+  .mini-bar-wrap { width: 80px; }
+
+  .mini-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .mini-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--accent);
+  }
+
+  /* ── FUNNEL ── */
+  .funnel-container {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 0;
+  }
+
+  .funnel-stage {
+    display: grid;
+    grid-template-columns: 110px 1fr 60px 60px;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .funnel-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: right;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .funnel-bar-bg {
+    background: var(--bg3);
+    border-radius: 4px;
+    height: 28px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .funnel-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding-left: 10px;
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(0,0,0,0.7);
+    transition: width .8s cubic-bezier(.4,0,.2,1);
+  }
+
+  .funnel-count {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-bright);
+    text-align: right;
+  }
+
+  .funnel-pct {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: right;
+  }
+
+  /* ── EARNING STAT ── */
+  .earning-stat {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .earning-stat:last-child { border-bottom: none; }
+
+  .es-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .es-label { font-size: 11px; color: var(--text); }
+  .es-bar-bg { background: var(--bg3); border-radius: 3px; height: 8px; overflow: hidden; }
+  .es-bar-fill { height: 100%; border-radius: 3px; }
+  .es-val { font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 700; color: var(--text-bright); }
+
+  /* ── SECTION DIVIDER ── */
+  .section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 20px 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
+
+  /* ── FILTER BAR ── */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .filter-select {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    outline: none;
+    cursor: pointer;
+    letter-spacing: 1px;
+  }
+
+  .filter-select:focus { border-color: var(--accent); }
+
+  .filter-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  /* ── RATIO CARD ── */
+  .ratio-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--bg3);
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+
+  .ratio-left { font-size: 12px; color: var(--text); }
+  .ratio-right { font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; color: var(--accent); }
+
+  /* ─── TOOLTIP (custom) ─── */
+  .tooltip {
+    position: fixed;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    pointer-events: none;
+    z-index: 1000;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-group">
+    <div class="logo-emblem"></div>
+    <div class="logo-text">
+      <h1>Bano Qabil</h1>
+      <p>Analytics Command Center</p>
+    </div>
+  </div>
+  <div class="header-meta">
+    <div class="live-badge"><span class="live-dot"></span>LIVE DATA</div>
+    <div class="timestamp" id="clock">--:--:--</div>
+    <div class="filter-bar" style="margin:0">
+      <select class="filter-select" id="globalSession">
+        <option>All Sessions</option>
+        <option>Session 2024-A</option>
+        <option>Session 2024-B</option>
+        <option>Session 2025-A</option>
+        <option>Session 2025-B</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+  <button class="tab-btn" onclick="switchTab('districts')">Districts & Centers</button>
+  <button class="tab-btn" onclick="switchTab('applicants')">Applicants</button>
+  <button class="tab-btn" onclick="switchTab('pipeline')">Test & Interview</button>
+  <button class="tab-btn" onclick="switchTab('enrolled')">Enrolled</button>
+  <button class="tab-btn" onclick="switchTab('graduated')">Graduated</button>
+  <button class="tab-btn" onclick="switchTab('earners')">Earners</button>
+  <button class="tab-btn" onclick="switchTab('trainers')">Trainers</button>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════
+     TAB 1 — OVERVIEW
+════════════════════════════════════════════════ -->
+<div class="tab-panel active" id="tab-overview">
+
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Applicants</div>
+      <div class="kpi-value kpi-accent">142,680</div>
+      <div class="kpi-sub">↑ 18.4% vs last session</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:78%;background:var(--accent)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Registered Students</div>
+      <div class="kpi-value kpi-green">108,320</div>
+      <div class="kpi-sub">75.9% of applicants</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:75.9%;background:var(--green)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Enrolled Students</div>
+      <div class="kpi-value" style="color:var(--accent3)">87,450</div>
+      <div class="kpi-sub">80.7% of registered</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:80.7%;background:var(--accent3)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Graduated</div>
+      <div class="kpi-value kpi-purple">71,200</div>
+      <div class="kpi-sub">81.4% completion rate</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:81.4%;background:var(--accent5)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Active Earners</div>
+      <div class="kpi-value kpi-green">48,310</div>
+      <div class="kpi-sub">67.8% placement rate</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:67.8%;background:var(--green)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">BQ Centers</div>
+      <div class="kpi-value kpi-accent">2,847</div>
+      <div class="kpi-sub">Across 4 provinces</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:60%;background:var(--accent)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Active Districts</div>
+      <div class="kpi-value" style="color:var(--accent2)">142</div>
+      <div class="kpi-sub">of 160 total districts</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:88.75%;background:var(--accent2)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Trainers</div>
+      <div class="kpi-value" style="color:var(--accent3)">4,210</div>
+      <div class="kpi-sub">1:20.7 trainer:student ratio</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" style="width:72%;background:var(--accent3)"></div></div>
+    </div>
+  </div>
+
+  <div class="section-label">Program Pipeline</div>
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Student Journey Funnel</span>
+        <span class="panel-tag tag-blue">FUNNEL</span>
+      </div>
+      <div class="funnel-container">
+        <div class="funnel-stage">
+          <div class="funnel-label">Applicants</div>
+          <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:100%;background:linear-gradient(90deg,#00c6ff,#0072ff)">142,680</div></div>
+          <div class="funnel-count">142,680</div>
+          <div class="funnel-pct">100%</div>
+        </div>
+        <div class="funnel-stage">
+          <div class="funnel-label">Registered</div>
+          <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:75.9%;background:linear-gradient(90deg,#26de81,#20bf6b)">108,320</div></div>
+          <div class="funnel-count">108,320</div>
+          <div class="funnel-pct">75.9%</div>
+        </div>
+        <div class="funnel-stage">
+          <div class="funnel-label">Test Passed</div>
+          <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:64.2%;background:linear-gradient(90deg,#a55eea,#8854d0)">91,500</div></div>
+          <div class="funnel-count">91,500</div>
+          <div class="funnel-pct">64.2%</div>
+        </div>
+        <div class="funnel-stage">
+          <div class="funnel-label">Interview Passed</div>
+          <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:58%;background:linear-gradient(90deg,#f7b731,#f0932b)">82,700</div></div>
+          <div class="funnel-count">82,700</div>
+          <div class="funnel-pct">58%</div>
+        </div>
+        <div class="funnel-stage">
+          <div class="funnel-label">Enrolled</div>
+          <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:61.3%;background:linear-gradient(90deg,#fd9644,#e17055)">87,450</div></div>
+          <div class="funnel-count">87,450</div>
+          <div class="funnel-pct">61.3%</div>
+        </div>
+        <div class="funnel-stage">
+          <div class="funnel-label">Graduated</div>
+          <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:49.9%;background:linear-gradient(90deg,#e84393,#d63031)">71,200</div></div>
+          <div class="funnel-count">71,200</div>
+          <div class="funnel-pct">49.9%</div>
+        </div>
+        <div class="funnel-stage">
+          <div class="funnel-label">Earners</div>
+          <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width:33.9%;background:linear-gradient(90deg,#26de81,#0097e6)">48,310</div></div>
+          <div class="funnel-count">48,310</div>
+          <div class="funnel-pct">33.9%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Session-wise Trend</span>
+        <span class="panel-tag tag-green">LINE</span>
+      </div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="sessionTrend"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Gender & Province Overview</div>
+  <div class="chart-grid grid-3">
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Gender Distribution</span>
+        <span class="panel-tag tag-pink">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="overviewGender"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Province-wise Enrollment</span>
+        <span class="panel-tag tag-blue">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="overviewProvince"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Top Courses by Enrollment</span>
+        <span class="panel-tag tag-purple">HORIZONTAL BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="overviewCourses"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     TAB 2 — DISTRICTS & CENTERS
+════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-districts">
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Total Districts</div><div class="kpi-value kpi-accent">160</div><div class="kpi-sub">Nationwide</div></div>
+    <div class="kpi-card"><div class="kpi-label">Active Districts</div><div class="kpi-value kpi-green">142</div><div class="kpi-sub">88.75% coverage</div></div>
+    <div class="kpi-card"><div class="kpi-label">Total BQ Centers</div><div class="kpi-value" style="color:var(--accent3)">2,847</div><div class="kpi-sub">Countrywide</div></div>
+    <div class="kpi-card"><div class="kpi-label">Avg Capacity / Center</div><div class="kpi-value kpi-purple">48</div><div class="kpi-sub">Students per center</div></div>
+    <div class="kpi-card"><div class="kpi-label">Capacity Utilization</div><div class="kpi-value" style="color:var(--accent2)">76%</div><div class="kpi-sub">Avg across all centers</div></div>
+  </div>
+
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Active Districts — Province-wise</span>
+        <span class="panel-tag tag-blue">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:290px">
+        <canvas id="districtProvince"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">BQ Centers — Province-wise</span>
+        <span class="panel-tag tag-orange">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:290px">
+        <canvas id="centersProvince"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Region & Capacity Breakdown</div>
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Centers by Region</span>
+        <span class="panel-tag tag-green">HORIZONTAL BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="centersRegion"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Capacity Distribution</span>
+        <span class="panel-tag tag-purple">HISTOGRAM</span>
+      </div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="centersCapacity"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">District Heatmap — Centers per District (Top Regions)</div>
+  <div class="chart-panel">
+    <div class="panel-header">
+      <span class="panel-title">District-wise Center Heatmap</span>
+      <span class="panel-tag tag-yellow">HEATMAP</span>
+    </div>
+    <div id="districtHeatmap"></div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     TAB 3 — APPLICANTS
+════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-applicants">
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Total Applicants</div><div class="kpi-value kpi-accent">142,680</div><div class="kpi-sub">All provinces, all sessions</div></div>
+    <div class="kpi-card"><div class="kpi-label">Male</div><div class="kpi-value" style="color:#4ecdc4">79,900</div><div class="kpi-sub">56%</div></div>
+    <div class="kpi-card"><div class="kpi-label">Female</div><div class="kpi-value" style="color:var(--accent2)">62,780</div><div class="kpi-sub">44%</div></div>
+    <div class="kpi-card"><div class="kpi-label">Avg Age</div><div class="kpi-value kpi-orange">23.4</div><div class="kpi-sub">Years</div></div>
+    <div class="kpi-card"><div class="kpi-label">Top Province</div><div class="kpi-value kpi-purple" style="font-size:18px">Punjab</div><div class="kpi-sub">48,200 applicants</div></div>
+  </div>
+
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Province-wise Applicants</span>
+        <span class="panel-tag tag-blue">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="appProvince"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Age Distribution</span>
+        <span class="panel-tag tag-orange">HISTOGRAM</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="appAge"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-grid grid-3">
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Gender Split</span>
+        <span class="panel-tag tag-pink">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="appGender"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Education Level</span>
+        <span class="panel-tag tag-purple">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="appEducation"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Top Applied Courses</span>
+        <span class="panel-tag tag-green">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="appCourses"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-panel" style="margin-top:16px">
+    <div class="panel-header">
+      <span class="panel-title">Region-wise Applicant Breakdown</span>
+      <span class="panel-tag tag-yellow">HEATMAP</span>
+    </div>
+    <div id="applicantHeatmap"></div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     TAB 4 — TEST & INTERVIEW PIPELINE
+════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-pipeline">
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Test Appeared</div><div class="kpi-value kpi-accent">108,320</div><div class="kpi-sub">Registered students</div></div>
+    <div class="kpi-card"><div class="kpi-label">Test Passed</div><div class="kpi-value kpi-green">91,500</div><div class="kpi-sub">84.5% pass rate</div></div>
+    <div class="kpi-card"><div class="kpi-label">Test Failed</div><div class="kpi-value kpi-red">16,820</div><div class="kpi-sub">15.5% fail rate</div></div>
+    <div class="kpi-card"><div class="kpi-label">Interview Appeared</div><div class="kpi-value" style="color:var(--accent3)">91,500</div><div class="kpi-sub">All test passers</div></div>
+    <div class="kpi-card"><div class="kpi-label">Interview Passed</div><div class="kpi-value kpi-green">82,700</div><div class="kpi-sub">90.4% pass rate</div></div>
+    <div class="kpi-card"><div class="kpi-label">Interview Failed</div><div class="kpi-value kpi-red">8,800</div><div class="kpi-sub">9.6% fail rate</div></div>
+  </div>
+
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Test Pass vs Fail — Province-wise</span>
+        <span class="panel-tag tag-blue">STACKED BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:290px">
+        <canvas id="testProvince"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Interview Pass vs Fail — Province-wise</span>
+        <span class="panel-tag tag-pink">STACKED BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:290px">
+        <canvas id="interviewProvince"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-grid grid-3">
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Test — Gender-wise Pass/Fail</span>
+        <span class="panel-tag tag-pink">GROUPED BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="testGender"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Test — Education-wise Pass Rate</span>
+        <span class="panel-tag tag-purple">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="testEducation"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Interview — Age-wise Pass Rate</span>
+        <span class="panel-tag tag-orange">LINE</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="interviewAge"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     TAB 5 — ENROLLED
+════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-enrolled">
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Total Enrolled</div><div class="kpi-value kpi-accent">87,450</div><div class="kpi-sub">Current session</div></div>
+    <div class="kpi-card"><div class="kpi-label">Female Enrolled</div><div class="kpi-value" style="color:var(--accent2)">37,600</div><div class="kpi-sub">43% of total</div></div>
+    <div class="kpi-card"><div class="kpi-label">Male Enrolled</div><div class="kpi-value" style="color:#4ecdc4">49,850</div><div class="kpi-sub">57% of total</div></div>
+    <div class="kpi-card"><div class="kpi-label">Avg Age</div><div class="kpi-value kpi-orange">22.8</div><div class="kpi-sub">Years</div></div>
+    <div class="kpi-card"><div class="kpi-label">Session Growth</div><div class="kpi-value kpi-green">+21%</div><div class="kpi-sub">vs previous session</div></div>
+  </div>
+
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Enrollment by Province</span>
+        <span class="panel-tag tag-blue">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="enrollProvince"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Session-wise Enrollment Comparison</span>
+        <span class="panel-tag tag-green">LINE</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="enrollSession"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-grid grid-3">
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Gender-wise</span>
+        <span class="panel-tag tag-pink">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="enrollGender"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Education Level</span>
+        <span class="panel-tag tag-purple">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="enrollEducation"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Course-wise Enrollment</span>
+        <span class="panel-tag tag-orange">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="enrollCourse"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     TAB 6 — GRADUATED
+════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-graduated">
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Total Graduated</div><div class="kpi-value kpi-purple">71,200</div><div class="kpi-sub">Cumulative</div></div>
+    <div class="kpi-card"><div class="kpi-label">Completion Rate</div><div class="kpi-value kpi-green">81.4%</div><div class="kpi-sub">Of enrolled students</div></div>
+    <div class="kpi-card"><div class="kpi-label">Female Graduates</div><div class="kpi-value" style="color:var(--accent2)">29,900</div><div class="kpi-sub">42%</div></div>
+    <div class="kpi-card"><div class="kpi-label">Male Graduates</div><div class="kpi-value" style="color:#4ecdc4">41,300</div><div class="kpi-sub">58%</div></div>
+    <div class="kpi-card"><div class="kpi-label">Top Course</div><div class="kpi-value kpi-accent" style="font-size:16px">Freelancing</div><div class="kpi-sub">18,400 graduates</div></div>
+  </div>
+
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Graduates — Province-wise</span>
+        <span class="panel-tag tag-purple">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="gradProvince"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Session-wise Graduation Trend</span>
+        <span class="panel-tag tag-green">LINE</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="gradSession"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-grid grid-3">
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Gender-wise</span>
+        <span class="panel-tag tag-pink">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="gradGender"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Course-wise Graduates</span>
+        <span class="panel-tag tag-blue">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="gradCourse"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Education Level</span>
+        <span class="panel-tag tag-orange">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="gradEducation"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     TAB 7 — EARNERS
+════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-earners">
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Total Earners</div><div class="kpi-value kpi-green">48,310</div><div class="kpi-sub">Active income earners</div></div>
+    <div class="kpi-card"><div class="kpi-label">Avg Monthly Earning</div><div class="kpi-value kpi-accent">PKR 28,400</div><div class="kpi-sub">Across all fields</div></div>
+    <div class="kpi-card"><div class="kpi-label">Female Earners</div><div class="kpi-value" style="color:var(--accent2)">19,800</div><div class="kpi-sub">41% of total</div></div>
+    <div class="kpi-card"><div class="kpi-label">Male Earners</div><div class="kpi-value" style="color:#4ecdc4">28,510</div><div class="kpi-sub">59% of total</div></div>
+    <div class="kpi-card"><div class="kpi-label">Top Field</div><div class="kpi-value kpi-purple" style="font-size:16px">Freelancing</div><div class="kpi-sub">PKR 42,000 avg/mo</div></div>
+    <div class="kpi-card"><div class="kpi-label">Placement Rate</div><div class="kpi-value kpi-orange">67.8%</div><div class="kpi-sub">Of graduates</div></div>
+  </div>
+
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Province-wise Earners</span>
+        <span class="panel-tag tag-green">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="earnerProvince"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Field-wise Average Earning (PKR/mo)</span>
+        <span class="panel-tag tag-yellow">HORIZONTAL BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="earnerField"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-grid grid-3">
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Gender-wise Earners</span>
+        <span class="panel-tag tag-pink">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="earnerGender"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Region-wise Earners</span>
+        <span class="panel-tag tag-blue">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="earnerRegion"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="panel-header">
+        <span class="panel-title">Earning Bracket Distribution</span>
+        <span class="panel-tag tag-orange">DONUT</span>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="earnerBracket"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     TAB 8 — TRAINERS
+════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-trainers">
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Total Trainers</div><div class="kpi-value kpi-accent">4,210</div><div class="kpi-sub">Active across all centers</div></div>
+    <div class="kpi-card"><div class="kpi-label">Trainer:Student Ratio</div><div class="kpi-value kpi-green">1 : 20.7</div><div class="kpi-sub">National average</div></div>
+    <div class="kpi-card"><div class="kpi-label">Male Trainers</div><div class="kpi-value" style="color:#4ecdc4">2,680</div><div class="kpi-sub">63.7%</div></div>
+    <div class="kpi-card"><div class="kpi-label">Female Trainers</div><div class="kpi-value" style="color:var(--accent2)">1,530</div><div class="kpi-sub">36.3%</div></div>
+    <div class="kpi-card"><div class="kpi-label">Masters/Above</div><div class="kpi-value kpi-purple">1,240</div><div class="kpi-sub">29.5% of trainers</div></div>
+  </div>
+
+  <div class="chart-grid grid-2">
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Trainer Education Level</span>
+        <span class="panel-tag tag-purple">BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="trainerEducation"></canvas>
+      </div>
+    </div>
+    <div class="chart-panel tall">
+      <div class="panel-header">
+        <span class="panel-title">Trainer:Student Ratio — Province-wise</span>
+        <span class="panel-tag tag-orange">HORIZONTAL BAR</span>
+      </div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="trainerRatio"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Region-wise Trainer Details</div>
+  <div class="chart-panel">
+    <div class="panel-header">
+      <span class="panel-title">Province-wise Trainer Distribution</span>
+      <span class="panel-tag tag-blue">TABLE</span>
+    </div>
+    <table class="progress-table" style="margin-top:8px">
+      <thead>
+        <tr>
+          <th>Province</th>
+          <th>Trainers</th>
+          <th>Students</th>
+          <th>Ratio</th>
+          <th style="width:120px">Coverage</th>
+          <th>% Total</th>
+        </tr>
+      </thead>
+      <tbody id="trainerTable"></tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ─── CLOCK ───
+function updateClock() {
+  const d = new Date();
+  document.getElementById('clock').textContent =
+    d.toLocaleTimeString('en-PK', { hour12: false }) + ' PKT';
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─── TABS ───
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ─── CHART DEFAULTS ───
+const PROVINCES = ['Punjab', 'Sindh', 'KPK', 'Balochistan', 'GB', 'AJK'];
+const REGIONS = ['Central', 'South', 'North', 'East', 'West', 'Far North'];
+const COURSES = ['Freelancing', 'Web Dev', 'Graphics Design', 'E-Commerce', 'Digital Marketing', 'Mobile Dev', 'Data Science', 'Networking'];
+const EDU = ['Matric', 'Inter', 'Bachelor', 'Masters', 'PhD'];
+const SESSIONS = ['S-2022A', 'S-2022B', 'S-2023A', 'S-2023B', 'S-2024A', 'S-2024B', 'S-2025A'];
+
+const C = {
+  blue:   ['rgba(0,198,255,0.85)',   'rgba(0,198,255,0.2)'],
+  pink:   ['rgba(232,67,147,0.85)',  'rgba(232,67,147,0.2)'],
+  green:  ['rgba(38,222,129,0.85)',  'rgba(38,222,129,0.2)'],
+  orange: ['rgba(253,150,68,0.85)',  'rgba(253,150,68,0.2)'],
+  purple: ['rgba(165,94,234,0.85)',  'rgba(165,94,234,0.2)'],
+  yellow: ['rgba(247,183,49,0.85)',  'rgba(247,183,49,0.2)'],
+  red:    ['rgba(255,71,87,0.85)',   'rgba(255,71,87,0.2)'],
+  teal:   ['rgba(78,205,196,0.85)',  'rgba(78,205,196,0.2)'],
+};
+
+const PAL = [C.blue[0], C.pink[0], C.green[0], C.orange[0], C.purple[0], C.yellow[0], C.teal[0], C.red[0]];
+
+const DEF = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      labels: {
+        color: '#6a8db0',
+        font: { family: 'IBM Plex Mono', size: 10 },
+        boxWidth: 12, padding: 12
+      }
+    },
+    tooltip: {
+      backgroundColor: '#152240',
+      borderColor: '#1e3354',
+      borderWidth: 1,
+      titleColor: '#cde3f5',
+      bodyColor: '#6a8db0',
+      titleFont: { family: 'Rajdhani', size: 13, weight: '600' },
+      bodyFont: { family: 'IBM Plex Mono', size: 10 },
+      padding: 10,
+    }
+  },
+  scales: {
+    x: {
+      ticks: { color: '#6a8db0', font: { family: 'IBM Plex Mono', size: 9 } },
+      grid: { color: 'rgba(30,51,84,0.4)' }
+    },
+    y: {
+      ticks: { color: '#6a8db0', font: { family: 'IBM Plex Mono', size: 9 } },
+      grid: { color: 'rgba(30,51,84,0.4)' }
+    }
+  }
+};
+
+function barOpts(extra = {}) {
+  return { ...DEF, ...extra, plugins: { ...DEF.plugins, ...(extra.plugins || {}) } };
+}
+
+function donutOpts() {
+  return {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: DEF.plugins.legend, tooltip: DEF.plugins.tooltip },
+    cutout: '60%'
+  };
+}
+
+function lineOpts() {
+  return { ...DEF, elements: { line: { tension: 0.4 }, point: { radius: 3 } } };
+}
+
+// ─── HELPERS ───
+function rnd(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function arr(n, min, max) { return Array.from({length:n}, () => rnd(min, max)); }
+
+// ─── BUILD CHARTS ───
+function buildAll() {
+  buildOverview();
+  buildDistricts();
+  buildApplicants();
+  buildPipeline();
+  buildEnrolled();
+  buildGraduated();
+  buildEarners();
+  buildTrainers();
+  buildHeatmaps();
+}
+
+/* ══ OVERVIEW ══ */
+function buildOverview() {
+  new Chart('sessionTrend', {
+    type: 'line',
+    data: {
+      labels: SESSIONS,
+      datasets: [
+        { label: 'Applicants', data: [62000,71000,88000,95000,110000,128000,142680], borderColor: C.blue[0], backgroundColor: C.blue[1], fill: true },
+        { label: 'Enrolled',   data: [38000,44000,56000,62000,71000,79000,87450],   borderColor: C.green[0], backgroundColor: C.green[1], fill: true },
+        { label: 'Graduated',  data: [28000,35000,44000,51000,58000,65000,71200],   borderColor: C.purple[0], backgroundColor: C.purple[1], fill: true },
+      ]
+    },
+    options: lineOpts()
+  });
+
+  new Chart('overviewGender', {
+    type: 'doughnut',
+    data: {
+      labels: ['Male', 'Female'],
+      datasets: [{ data: [57, 43], backgroundColor: [C.teal[0], C.pink[0]], borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+
+  new Chart('overviewProvince', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [{ label: 'Enrolled', data: [38200, 22100, 14800, 7100, 3200, 2050], backgroundColor: PAL }]
+    },
+    options: barOpts()
+  });
+
+  new Chart('overviewCourses', {
+    type: 'bar',
+    data: {
+      labels: COURSES,
+      datasets: [{ label: 'Enrolled', data: [18400, 15200, 13800, 11200, 10400, 8600, 6200, 3650], backgroundColor: C.accent }]
+    },
+    options: { ...barOpts(), indexAxis: 'y' }
+  });
+}
+
+/* ══ DISTRICTS ══ */
+function buildDistricts() {
+  new Chart('districtProvince', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [
+        { label: 'Total', data: [72, 38, 26, 14, 6, 4], backgroundColor: C.blue[1], borderColor: C.blue[0], borderWidth: 1 },
+        { label: 'Active', data: [68, 35, 23, 11, 4, 1], backgroundColor: C.green[0] }
+      ]
+    },
+    options: barOpts()
+  });
+
+  new Chart('centersProvince', {
+    type: 'doughnut',
+    data: {
+      labels: PROVINCES,
+      datasets: [{ data: [1380, 680, 480, 210, 62, 35], backgroundColor: PAL, borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+
+  new Chart('centersRegion', {
+    type: 'bar',
+    data: {
+      labels: REGIONS,
+      datasets: [{ label: 'BQ Centers', data: [620, 480, 410, 390, 310, 637], backgroundColor: PAL }]
+    },
+    options: { ...barOpts(), indexAxis: 'y' }
+  });
+
+  new Chart('centersCapacity', {
+    type: 'bar',
+    data: {
+      labels: ['<20', '20-30', '31-40', '41-50', '51-60', '61-80', '>80'],
+      datasets: [{ label: 'Centers', data: [120, 340, 680, 820, 560, 220, 107], backgroundColor: C.yellow[0] }]
+    },
+    options: barOpts()
+  });
+}
+
+/* ══ APPLICANTS ══ */
+function buildApplicants() {
+  new Chart('appProvince', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [
+        { label: 'Male',   data: [27000,12400,9200,4100,2200,1000], backgroundColor: C.teal[0] },
+        { label: 'Female', data: [21200,9700,6600,3000,800,480], backgroundColor: C.pink[0] }
+      ]
+    },
+    options: barOpts({ plugins: { ...DEF.plugins }, scales: { ...DEF.scales, x: { ...DEF.scales.x, stacked: true }, y: { ...DEF.scales.y, stacked: true } } })
+  });
+
+  new Chart('appAge', {
+    type: 'bar',
+    data: {
+      labels: ['15-17', '18-20', '21-23', '24-26', '27-29', '30-33', '34+'],
+      datasets: [{ label: 'Applicants', data: [8200, 32400, 41600, 28800, 18200, 9400, 4080], backgroundColor: C.orange[0] }]
+    },
+    options: barOpts()
+  });
+
+  new Chart('appGender', {
+    type: 'doughnut',
+    data: {
+      labels: ['Male','Female'],
+      datasets: [{ data: [56, 44], backgroundColor: [C.teal[0], C.pink[0]], borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+
+  new Chart('appEducation', {
+    type: 'doughnut',
+    data: {
+      labels: EDU,
+      datasets: [{ data: [12800, 41200, 71400, 16400, 880], backgroundColor: PAL, borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+
+  new Chart('appCourses', {
+    type: 'bar',
+    data: {
+      labels: COURSES.slice(0,6),
+      datasets: [{ label: 'Applications', data: [28400, 24200, 21800, 18200, 16400, 14200], backgroundColor: PAL }]
+    },
+    options: barOpts()
+  });
+}
+
+/* ══ PIPELINE ══ */
+function buildPipeline() {
+  new Chart('testProvince', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [
+        { label: 'Passed', data: [39800, 21200, 14400, 6200, 2900, 900], backgroundColor: C.green[0], stack: 'a' },
+        { label: 'Failed', data: [5200,  3800,  1400,  900, 300, 220], backgroundColor: C.red[0], stack: 'a' }
+      ]
+    },
+    options: barOpts()
+  });
+
+  new Chart('interviewProvince', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [
+        { label: 'Passed', data: [36100, 19200, 13000, 5600, 2600, 800], backgroundColor: C.blue[0], stack: 'b' },
+        { label: 'Failed', data: [3700,  2000,  1400,  600, 300, 100], backgroundColor: C.red[0], stack: 'b' }
+      ]
+    },
+    options: barOpts()
+  });
+
+  new Chart('testGender', {
+    type: 'bar',
+    data: {
+      labels: ['Male', 'Female'],
+      datasets: [
+        { label: 'Passed', data: [49200, 42300], backgroundColor: C.green[0] },
+        { label: 'Failed', data: [9400,  7420],  backgroundColor: C.red[0] }
+      ]
+    },
+    options: barOpts()
+  });
+
+  new Chart('testEducation', {
+    type: 'bar',
+    data: {
+      labels: EDU,
+      datasets: [{ label: 'Pass Rate %', data: [74, 82, 90, 94, 97], backgroundColor: PAL }]
+    },
+    options: barOpts()
+  });
+
+  new Chart('interviewAge', {
+    type: 'line',
+    data: {
+      labels: ['15-17', '18-20', '21-23', '24-26', '27-29', '30+'],
+      datasets: [{ label: 'Pass Rate %', data: [78, 85, 91, 93, 90, 86], borderColor: C.orange[0], backgroundColor: C.orange[1], fill: true }]
+    },
+    options: lineOpts()
+  });
+}
+
+/* ══ ENROLLED ══ */
+function buildEnrolled() {
+  new Chart('enrollProvince', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [
+        { label: 'Male', data: [21900, 12600, 8400, 4200, 1800, 950], backgroundColor: C.teal[0] },
+        { label: 'Female', data: [16300, 9500, 6400, 2900, 1400, 1100], backgroundColor: C.pink[0] }
+      ]
+    },
+    options: barOpts()
+  });
+
+  new Chart('enrollSession', {
+    type: 'line',
+    data: {
+      labels: SESSIONS,
+      datasets: [
+        { label: 'Total Enrolled', data: [38000, 44000, 56000, 62000, 71000, 79000, 87450], borderColor: C.blue[0], backgroundColor: C.blue[1], fill: true },
+        { label: 'Female', data: [14000, 17000, 22000, 26000, 31000, 34000, 37600], borderColor: C.pink[0], backgroundColor: C.pink[1], fill: true },
+      ]
+    },
+    options: lineOpts()
+  });
+
+  new Chart('enrollGender', {
+    type: 'doughnut',
+    data: {
+      labels: ['Male','Female'],
+      datasets: [{ data: [57, 43], backgroundColor: [C.teal[0], C.pink[0]], borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+
+  new Chart('enrollEducation', {
+    type: 'bar',
+    data: {
+      labels: EDU,
+      datasets: [{ label: 'Enrolled', data: [8200, 28400, 40600, 9400, 850], backgroundColor: PAL }]
+    },
+    options: barOpts()
+  });
+
+  new Chart('enrollCourse', {
+    type: 'doughnut',
+    data: {
+      labels: COURSES.slice(0,6),
+      datasets: [{ data: [18400, 15200, 13800, 11200, 10400, 8600], backgroundColor: PAL, borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+}
+
+/* ══ GRADUATED ══ */
+function buildGraduated() {
+  new Chart('gradProvince', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [{ label: 'Graduates', data: [31200, 17800, 12200, 5800, 2600, 1600], backgroundColor: PAL }]
+    },
+    options: barOpts()
+  });
+
+  new Chart('gradSession', {
+    type: 'line',
+    data: {
+      labels: SESSIONS,
+      datasets: [
+        { label: 'Total', data: [28000, 35000, 44000, 51000, 58000, 65000, 71200], borderColor: C.purple[0], backgroundColor: C.purple[1], fill: true },
+        { label: 'Female', data: [10000, 13000, 17000, 20000, 23000, 26400, 29900], borderColor: C.pink[0], backgroundColor: C.pink[1], fill: true },
+      ]
+    },
+    options: lineOpts()
+  });
+
+  new Chart('gradGender', {
+    type: 'doughnut',
+    data: {
+      labels: ['Male', 'Female'],
+      datasets: [{ data: [58, 42], backgroundColor: [C.teal[0], C.pink[0]], borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+
+  new Chart('gradCourse', {
+    type: 'bar',
+    data: {
+      labels: COURSES.slice(0,6),
+      datasets: [{ label: 'Graduates', data: [18400, 14800, 12200, 9600, 8800, 7400], backgroundColor: PAL }]
+    },
+    options: barOpts()
+  });
+
+  new Chart('gradEducation', {
+    type: 'doughnut',
+    data: {
+      labels: EDU,
+      datasets: [{ data: [6800, 22600, 33400, 7800, 600], backgroundColor: PAL, borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+}
+
+/* ══ EARNERS ══ */
+function buildEarners() {
+  new Chart('earnerProvince', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [
+        { label: 'Male Earners', data: [16800, 9400, 6200, 2800, 1200, 600], backgroundColor: C.teal[0] },
+        { label: 'Female Earners', data: [11400, 6200, 4800, 2200, 800, 400], backgroundColor: C.pink[0] }
+      ]
+    },
+    options: barOpts()
+  });
+
+  new Chart('earnerField', {
+    type: 'bar',
+    data: {
+      labels: COURSES,
+      datasets: [{ label: 'Avg Earning (PKR)', data: [42000, 38400, 32000, 28800, 26000, 35000, 44000, 24000], backgroundColor: C.yellow[0] }]
+    },
+    options: { ...barOpts(), indexAxis: 'y' }
+  });
+
+  new Chart('earnerGender', {
+    type: 'doughnut',
+    data: {
+      labels: ['Male', 'Female'],
+      datasets: [{ data: [59, 41], backgroundColor: [C.teal[0], C.pink[0]], borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+
+  new Chart('earnerRegion', {
+    type: 'bar',
+    data: {
+      labels: REGIONS,
+      datasets: [{ label: 'Earners', data: [14200, 9800, 8400, 7600, 5800, 2510], backgroundColor: PAL }]
+    },
+    options: barOpts()
+  });
+
+  new Chart('earnerBracket', {
+    type: 'doughnut',
+    data: {
+      labels: ['<10K', '10-20K', '20-35K', '35-50K', '50-75K', '75K+'],
+      datasets: [{ data: [4200, 11400, 15800, 10200, 4800, 1910], backgroundColor: PAL, borderWidth: 0 }]
+    },
+    options: donutOpts()
+  });
+}
+
+/* ══ TRAINERS ══ */
+function buildTrainers() {
+  new Chart('trainerEducation', {
+    type: 'bar',
+    data: {
+      labels: EDU,
+      datasets: [
+        { label: 'Male', data: [180, 620, 1080, 720, 80], backgroundColor: C.teal[0] },
+        { label: 'Female', data: [80, 320, 680, 420, 30], backgroundColor: C.pink[0] }
+      ]
+    },
+    options: barOpts()
+  });
+
+  new Chart('trainerRatio', {
+    type: 'bar',
+    data: {
+      labels: PROVINCES,
+      datasets: [{ label: 'Students per Trainer', data: [18.2, 22.4, 24.8, 21.0, 19.6, 17.4], backgroundColor: C.orange[0] }]
+    },
+    options: { ...barOpts(), indexAxis: 'y' }
+  });
+
+  // Table
+  const data = [
+    ['Punjab', 2240, 41000, 18.3],
+    ['Sindh', 980, 21960, 22.4],
+    ['KPK', 620, 15380, 24.8],
+    ['Balochistan', 260, 5460, 21.0],
+    ['Gilgit-Baltistan', 72, 1410, 19.6],
+    ['AJK', 38, 660, 17.4],
+  ];
+  const tbody = document.getElementById('trainerTable');
+  const total = data.reduce((s, r) => s + r[1], 0);
+  data.forEach(([prov, trainers, students, ratio]) => {
+    const pct = Math.round(trainers / total * 100);
+    tbody.innerHTML += `
+      <tr>
+        <td class="td-name">${prov}</td>
+        <td class="td-num">${trainers.toLocaleString()}</td>
+        <td class="td-num">${students.toLocaleString()}</td>
+        <td class="td-num" style="color:var(--accent)">1 : ${ratio}</td>
+        <td>
+          <div class="mini-bar">
+            <div class="mini-bar-fill" style="width:${pct*2}%;background:var(--purple)"></div>
+          </div>
+        </td>
+        <td class="td-pct">${pct}%</td>
+      </tr>`;
+  });
+}
+
+/* ══ HEATMAPS ══ */
+function buildHeatmaps() {
+  buildHeatmap('districtHeatmap', PROVINCES, ['D1','D2','D3','D4','D5','D6','D7','D8'],
+    () => rnd(2, 28), C.blue[0], C.purple[0]);
+
+  buildHeatmap('applicantHeatmap', REGIONS, PROVINCES,
+    () => rnd(1200, 18400), '#26de81', '#f7b731');
+}
+
+function buildHeatmap(containerId, rows, cols, valFn, c1, c2) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const data = rows.map(() => cols.map(valFn));
+  const flat = data.flat();
+  const min = Math.min(...flat), max = Math.max(...flat);
+
+  function lerp(t) {
+    const r1=hexR(c1), g1=hexG(c1), b1=hexB(c1);
+    const r2=hexR(c2), g2=hexG(c2), b2=hexB(c2);
+    return `rgba(${Math.round(r1+(r2-r1)*t)},${Math.round(g1+(g2-g1)*t)},${Math.round(b1+(b2-b1)*t)},0.8)`;
+  }
+
+  const colCount = cols.length + 1;
+  let html = `<div class="hm-col-headers" style="display:grid;grid-template-columns:80px repeat(${cols.length},1fr);gap:3px;margin-bottom:4px">
+    <div></div>${cols.map(c=>`<div class="hm-col-label">${c}</div>`).join('')}</div>`;
+
+  data.forEach((row, ri) => {
+    html += `<div class="hm-row" style="display:grid;grid-template-columns:80px repeat(${cols.length},1fr);gap:3px;margin-bottom:3px">
+      <div class="hm-label">${rows[ri]}</div>`;
+    row.forEach(v => {
+      const t = (v - min) / (max - min || 1);
+      html += `<div class="hm-cell" style="background:${lerp(t)}" title="${v.toLocaleString()}">${v > 999 ? (v/1000).toFixed(1)+'K' : v}</div>`;
+    });
+    html += `</div>`;
+  });
+
+  container.innerHTML = html;
+}
+
+function hexR(h) { h=h.replace('#',''); if(h.startsWith('rgb')) return parseInt(h.match(/\d+/g)[0]); return parseInt(h.substring(0,2),16); }
+function hexG(h) { h=h.replace('#',''); if(h.startsWith('rgb')) return parseInt(h.match(/\d+/g)[1]); return parseInt(h.substring(2,4),16); }
+function hexB(h) { h=h.replace('#',''); if(h.startsWith('rgb')) return parseInt(h.match(/\d+/g)[2]); return parseInt(h.substring(4,6),16); }
+
+// ─── INIT ───
+window.addEventListener('DOMContentLoaded', buildAll);
+</script>
+</body>
+</html>
